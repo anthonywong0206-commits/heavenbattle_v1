@@ -21,10 +21,11 @@
   <div id="combo"></div>
   <div id="controlNotice"></div>
   <div id="joystick" aria-label="虛擬搖桿"><span class="j-arrow top">▲</span><span class="j-arrow left">◀</span><span class="j-arrow right">▶</span><span class="j-arrow bottom">▼</span><div id="stick"></div></div>
+  <div id="combatWheel" class="combat-wheel" role="group" aria-label="射擊與技能操作">
   <div id="aimPad" role="button" tabindex="0" aria-label="射擊瞄準搖桿，拖動調整方向，點中心回中" title="拖動瞄準，點中心回中">
     <span class="aim-arrow at">▲</span><span class="aim-arrow al">◀</span><span class="aim-arrow ar">▶</span><span class="aim-arrow ab">▼</span>
     <div id="aimStick"><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="7" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M14 2v7m0 10v7M2 14h7m10 0h7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="14" cy="14" r="1.5" fill="currentColor"/></svg></div>
-    <span class="aim-pad-label">瞄準</span>
+    <span class="aim-pad-label" id="aimPadLabel">瞄準</span>
   </div>
   <div class="skills">
     <button class="skill attack" data-action="attack"><span class="skill-glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20C10 19 20 10 22 4 17 8 10 15 3 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M5 21C12 20 20 16 23 11" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg></span><span class="skill-name">攻擊</span><kbd>J / 滑鼠</kbd><i class="cooldown"></i></button>
@@ -32,6 +33,7 @@
     <button class="skill" data-action="boost"><span class="skill-glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8h13L11 4m6 4-6 5M5 16h14l-4-4m6 4-6 5M2 12h5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="skill-name">加速</span><kbd>Shift</kbd><i class="cooldown"></i></button>
     <button class="skill" data-action="dodge"><span class="skill-glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="16" cy="5" r="2.2" fill="currentColor"/><path d="M15 8l-5 6 6 1 4 5M11 13l-4 6H3m12-9 6-1M4 8h5M1 12h5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></span><span class="skill-name">閃避</span><kbd>Space</kbd><i class="cooldown"></i></button>
     <button class="skill ultimate" data-action="ultimate"><span class="skill-glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5M4 4l4 4m8 8 4 4M4 20l4-4m8-8 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="m12 8 3 4-3 4-3-4Z" fill="currentColor"/></svg></span><span class="skill-name">大絕招</span><kbd>E</kbd><i class="cooldown"></i></button>
+  </div>
   </div>
   <div class="desktop-hint" id="keyboardHint">WASD / 方向鍵 移動　·　滑鼠移動瞄準　·　左鍵 / J 射擊　·　R 重設體感</div>
   <button id="calibrateGame" class="small-icon hidden" aria-label="重新校準體感">◎ 校準</button>
@@ -63,17 +65,19 @@
 <label>敵人數量（同時／自訂）<input id="enemyCount" type="number" min="3" max="18" value="8"></label>
 <label>敵人速度（自訂）<select id="enemySpeed"><option value="0.75">較慢</option><option value="1" selected>正常</option><option value="1.45">較快</option></select></label>
 <label>體感靈敏度<select id="sensitivity"><option value=".65">低</option><option value="1" selected>中</option><option value="1.5">高</option></select></label>
-<label class="check-label"><input id="aimAssist" type="checkbox" checked> 附近敵人輔助瞄準</label>
+<label>觸控瞄準靈敏度<select id="aimSensitivity"><option value="0.7">低（精準）</option><option value="1" selected>中（平衡）</option><option value="1.5">高（快速）</option></select></label>
+<label class="check-label"><input id="aimAutoFire" type="checkbox" checked> 按住瞄準時連射</label>
+<label class="check-label"><input id="aimAssist" type="checkbox" checked> 附近敵人輔助瞄準（含減速）</label>
 <label class="check-label"><input id="sound" type="checkbox" checked> 戰鬥音效</label>
 <label class="check-label"><input id="reducedFX" type="checkbox"> 減少閃光及震動</label>
 </div>
 <div class="gyro-row"><button id="gyroActivate" class="secondary">啟用／校準體感</button><span id="gyroStatus" role="status">體感需手機瀏覽器授權</span></div>
-<p class="subnote">首次使用體感請保持手機在舒適角度後按校準。若未授權，仍可使用搖桿。自訂模式使用上方時間、敵人數量與速度。</p>
+<p class="subnote">瞄準連射可在此關閉。體感初次使用請平穩握手機後校準；若未授權，仍可使用搖桿。</p>
 <div class="panel-actions"><button class="secondary" id="resetSettings">恢復預設</button><button class="primary" id="saveSettings">儲存設定</button></div></div>
 </section>
 <section id="help" class="overlay modal hidden"><div class="panel help-panel"><div class="panel-top"><h2>操作說明</h2><button class="close" data-close="help">×</button></div>
 <p>閃避天兵攻擊，在時間內擊破更多敵人。生命值歸零即結束。</p>
-<div class="help-list"><div><b>飛行方向</b><span>WASD／方向鍵／手機左搖桿或體感</span></div><div><b>射擊方向</b><span>滑鼠移動準星／手機右側瞄準搖桿；點搖桿中心回中</span></div><div><b>攻擊</b><span>J／滑鼠左鍵長按／手機攻擊鍵（按住拖動可邊瞄準邊射擊）</span></div><div><b>分身術</b><span>Q · 額外攻擊附近敵人，消耗法力</span></div><div><b>筋斗雲加速</b><span>Shift · 加速前進</span></div><div><b>閃避</b><span>Space · 短時間無敵</span></div><div><b>大絕招</b><span>E · 範圍攻擊，消耗法力</span></div><div><b>暫停</b><span>Esc／右上角暫停</span></div></div>
+<div class="help-list"><div><b>飛行方向</b><span>WASD／方向鍵／手機左搖桿或體感</span></div><div><b>射擊方向</b><span>滑鼠移動準星／右側中央搖桿，微推精準、大幅推動快速轉向；點中心回中</span></div><div><b>攻擊</b><span>J／滑鼠左鍵；手機長按中央瞄準或攻擊鍵連射；滑動空白戰場可瞄準、輕點可射擊</span></div><div><b>分身術</b><span>Q · 額外攻擊附近敵人，消耗法力</span></div><div><b>筋斗雲加速</b><span>Shift · 加速前進</span></div><div><b>閃避</b><span>Space · 短時間無敵</span></div><div><b>大絕招</b><span>E · 範圍攻擊，消耗法力</span></div><div><b>暫停</b><span>Esc／右上角暫停</span></div></div>
 <button class="primary" data-close="help">知道了</button></div></section>
 <section id="pause" class="overlay modal hidden"><div class="panel center-panel"><h2>暫停挑戰</h2><p>休息一下，準備再次迎戰。</p><button id="resume" class="primary">繼續遊戲</button><button id="pauseSettings" class="secondary">遊戲設定</button><button id="restart" class="secondary">重新挑戰</button><button id="home" class="text-btn">返回主畫面</button></div></section>
 <section id="results" class="overlay modal hidden"><div class="panel center-panel"><div class="result-glyph">✦</div><h2 id="resultTitle">挑戰完成</h2><div class="result-score" id="resultScore">0</div><p id="resultDetail"></p><p id="resultBest"></p><button id="retry" class="primary">再戰一次</button><button id="returnMenu" class="secondary">返回主畫面</button></div></section>

@@ -3,12 +3,12 @@
 'use strict';
 const $=id=>document.getElementById(id), clamp=(n,a,b)=>Math.max(a,Math.min(b,n)), lerp=(a,b,t)=>a+(b-a)*t, rnd=(a,b)=>a+Math.random()*(b-a);
 const game=$('game'), world=$('world'), screens=['menu','settings','help','pause','results'], V=THREE.Vector3;
-const presets={control:'manual',quality:matchMedia('(pointer:coarse)').matches?'low':'high',difficulty:'normal',duration:60,enemyCount:8,enemySpeed:1,sensitivity:1,aimAssist:true,sound:true,reducedFX:false};
+const presets={control:'manual',quality:matchMedia('(pointer:coarse)').matches?'low':'high',difficulty:'normal',duration:60,enemyCount:8,enemySpeed:1,sensitivity:1,aimSensitivity:1,aimAutoFire:true,aimAssist:true,sound:true,reducedFX:false};
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
 const write=(key,val)=>{try{localStorage.setItem(key,JSON.stringify(val))}catch{}};
 let cfg={...presets,...read('heaven-settings-v1',{})},best=Number(read('heaven-best-v1',0))||0;
 let mode='carnival', state='menu', settingsFrom='menu', scene,camera,renderer,hero,heroMat,texture={},cloudTex,glowTex,stars,starData,trail,trailPositions,trailLife,trailColors,clouds=[],enemies=[],bolts=[],effects=[],islands=[],cloneSprites=[];
-let player={x:0,y:0},keys=new Set(),joy={x:0,y:0},tilt={x:0,y:0},gyro={active:false,last:null,zero:null,wait:null},holdingAttack=false,holdingBoost=false,attackPointer=null,joyPointer=null,aimPointer=null,aimJoy={x:0,y:0},aimTouchMoved=false,aimTouchStarted=0,attackDrag=null;
+let player={x:0,y:0},keys=new Set(),joy={x:0,y:0},tilt={x:0,y:0},gyro={active:false,last:null,zero:null,wait:null},holdingAttack=false,holdingBoost=false,attackPointer=null,joyPointer=null,aimPointer=null,aimJoy={x:0,y:0},aimTouchMoved=false,aimTouchStarted=0,attackDrag=null,aimVelocity={x:0,y:0},aimFiring=false,worldTouch=null;
 let score=0,kills=0,health=100,mana=100,elapsed=0,duration=60,wave=1,phase=0,combo=0,comboTime=0,spawnTimer=0,shootTimer=0,invuln=0,dodgeTime=0,boostTime=0,cloneTime=0,ultimateTime=0,hitTime=0,shake=0,last=performance.now(),time=0,noticeTimer=null,announcementTimer=null;
 let cd={clone:0,boost:0,dodge:0,ultimate:0}, stats={speed:1,count:7,hp:1,damage:1};
 let target=null, pointerAim=null, menuDemo=false, audio=null;
@@ -49,7 +49,7 @@ function createStage(){
  resize();window.addEventListener('resize',resize);window.visualViewport?.addEventListener('resize',resize);
 }
 function modeSettings(){let difficulty=cfg.difficulty==='easy'?{speed:.77,hp:.85,damage:.65,count:5}:cfg.difficulty==='hard'?{speed:1.25,hp:1.25,damage:1.3,count:11}:{speed:1,hp:1,damage:1,count:8};return {...difficulty,speed:difficulty.speed*(mode==='custom'?cfg.enemySpeed:1),count:mode==='custom'?cfg.enemyCount:difficulty.count}}
-function clearBattle(){enemies.forEach(e=>remove(e.obj));bolts.forEach(b=>remove(b.obj));effects.forEach(e=>remove(e.obj));cloneSprites.forEach(remove);enemies=[];bolts=[];effects=[];cloneSprites=[];target=null;resetAim();releaseAim()}
+function clearBattle(){worldTouch=null;enemies.forEach(e=>remove(e.obj));bolts.forEach(b=>remove(b.obj));effects.forEach(e=>remove(e.obj));cloneSprites.forEach(remove);enemies=[];bolts=[];effects=[];cloneSprites=[];target=null;resetAim();releaseAim()}
 function spawn(type='soldier',start=false,index=0){
  let boss=type==='nezha'||type==='erlang',general=type==='general';let tex=texture[type]||texture.soldier;
  let size=boss?10.3:general?7.0:5.6;
@@ -62,9 +62,9 @@ function spawn(type='soldier',start=false,index=0){
 function startGame(){
  clearBattle();stats=modeSettings();state='playing';score=kills=elapsed=phase=combo=comboTime=0;wave=1;health=mana=100;spawnTimer=1.1;shootTimer=invuln=dodgeTime=boostTime=cloneTime=ultimateTime=hitTime=shake=0;cd={clone:0,boost:0,dodge:0,ultimate:0};duration=mode==='carnival'?60:mode==='story'?100:mode==='custom'?cfg.duration:Infinity;player.x=0;player.y=0;hero.position.set(0,2.7,3);heroMat.opacity=1;heroMat.rotation=0;keys.clear();holdingAttack=holdingBoost=false;joy.x=joy.y=0;releaseJoy();releaseAim();resetAim();show('');for(let i=0;i<Math.min(stats.count,7);i++)spawn(i===4?'general':'soldier',true,i);updateHUD();announce('迎戰天兵！');if(cfg.control==='gyro'){enableGyro().then(ok=>{if(!ok)notify('體感未啟用，仍可使用搖桿')})}else disableGyro();tone(340,.2,'triangle',.06,650)
 }
-function finish(reason){if(state!=='playing')return;state='results';holdingAttack=holdingBoost=false;keys.clear();releaseJoy();releaseAim();attackPointer=null;attackDrag=null;let newBest=score>best;if(newBest){best=score;write('heaven-best-v1',best)}$('resultTitle').textContent=reason==='death'?'再接再厲':reason==='win'?'大鬧天宮成功！':'挑戰完成';$('resultScore').textContent=score.toLocaleString();$('resultDetail').textContent='擊破 '+kills+' 名敵人 · 遊玩 '+Math.floor(elapsed)+' 秒';$('resultBest').textContent=newBest?'全新最高紀錄！':'最高紀錄 '+best.toLocaleString();$('best').textContent=best.toLocaleString();show('results');sound('kill')}
+function finish(reason){if(state!=='playing')return;state='results';holdingAttack=holdingBoost=false;keys.clear();releaseJoy();releaseAim();attackPointer=null;attackDrag=null;worldTouch=null;let newBest=score>best;if(newBest){best=score;write('heaven-best-v1',best)}$('resultTitle').textContent=reason==='death'?'再接再厲':reason==='win'?'大鬧天宮成功！':'挑戰完成';$('resultScore').textContent=score.toLocaleString();$('resultDetail').textContent='擊破 '+kills+' 名敵人 · 遊玩 '+Math.floor(elapsed)+' 秒';$('resultBest').textContent=newBest?'全新最高紀錄！':'最高紀錄 '+best.toLocaleString();$('best').textContent=best.toLocaleString();show('results');sound('kill')}
 function home(){state='menu';clearBattle();show('menu');$('best').textContent=best.toLocaleString();hero.position.set(4.2,2.7,3);heroMat.opacity=1;heroMat.rotation=0;hero.scale.set(9,9,1);keys.clear();holdingAttack=holdingBoost=false}
-function pauseGame(){if(state!=='playing')return;state='paused';holdingAttack=holdingBoost=false;keys.clear();releaseJoy();releaseAim();attackPointer=null;attackDrag=null;show('pause')}
+function pauseGame(){if(state!=='playing')return;state='paused';holdingAttack=holdingBoost=false;keys.clear();releaseJoy();releaseAim();attackPointer=null;attackDrag=null;worldTouch=null;show('pause')}
 function resume(){state='playing';show('');last=performance.now();keys.clear()}
 function defaultAim(){return {x:0,y:camera.aspect<.85?.20:.14}}
 function aimPoint(){return pointerAim||defaultAim()}
@@ -81,18 +81,32 @@ function mouseAim(ev){
 }
 function moveAim(dx,dy){let a=aimPoint();pointerAim=limitAim(a.x+dx,a.y+dy);updateAimHUD()}
 function stepAim(dt){
- if(aimPointer===null||Math.hypot(aimJoy.x,aimJoy.y)<.12)return;
- let speed=Math.min(game.clientWidth,game.clientHeight)*.82;
- moveAim(2*aimJoy.x*speed*dt/game.clientWidth,-2*aimJoy.y*speed*dt/game.clientHeight)
+ if(aimPointer===null)return;
+ let held=performance.now()-aimTouchStarted;
+ aimFiring=!!cfg.aimAutoFire&&(aimTouchMoved?held>=115:held>=300);
+ $('aimPad').classList.toggle('firing',aimFiring);syncAimLabel();
+ const mag=Math.hypot(aimJoy.x,aimJoy.y),dead=.10;
+ if(mag<=dead){aimVelocity.x=aimVelocity.y=0;return}
+ const power=clamp((mag-dead)/(1-dead),0,1);
+ const curve=.22*power+.78*Math.pow(power,1.62);
+ const damp=1-Math.exp(-dt*20),dx=aimJoy.x/mag*curve,dy=aimJoy.y/mag*curve;
+ aimVelocity.x=lerp(aimVelocity.x,dx,damp);aimVelocity.y=lerp(aimVelocity.y,dy,damp);
+ // A common shooter control pattern: fine displacement near the local target,
+ // full speed everywhere else. Mouse remains absolute and unsmoothed.
+ const assistSlow=cfg.aimAssist&&calcTarget()?(.65+.35*power):1;
+ const speed=Math.min(game.clientWidth,game.clientHeight)*1.55*touchGain()*assistSlow;
+ moveAim(2*aimVelocity.x*speed*dt/game.clientWidth,-2*aimVelocity.y*speed*dt/game.clientHeight)
 }
 function setAimJoy(ev,initial=false){
  let r=$('aimPad').getBoundingClientRect(),dx=(ev.clientX-r.left-r.width/2)/(r.width*.38),dy=(ev.clientY-r.top-r.height/2)/(r.height*.38),m=Math.max(1,Math.hypot(dx,dy));
  aimJoy.x=dx/m;aimJoy.y=dy/m;
- if(Math.hypot(aimJoy.x,aimJoy.y)>.13){aimTouchMoved=true;if(initial){const n=Math.min(game.clientWidth,game.clientHeight)*.045;moveAim(2*aimJoy.x*n/game.clientWidth,-2*aimJoy.y*n/game.clientHeight)}}
+ if(Math.hypot(aimJoy.x,aimJoy.y)>.12){aimTouchMoved=true;if(initial){const n=Math.min(game.clientWidth,game.clientHeight)*.016*touchGain();moveAim(2*aimJoy.x*n/game.clientWidth,-2*aimJoy.y*n/game.clientHeight)}}
  $('aimStick').style.transform='translate(calc(-50% + '+aimJoy.x*r.width*.28+'px),calc(-50% + '+aimJoy.y*r.height*.28+'px))';
  $('aimPad').classList.toggle('active',Math.hypot(aimJoy.x,aimJoy.y)>.13)
 }
-function releaseAim(){aimPointer=null;aimJoy.x=aimJoy.y=0;aimTouchMoved=false;$('aimStick').style.transform='translate(-50%,-50%)';$('aimPad').classList.remove('active')}
+function releaseAim(){aimPointer=null;aimJoy.x=aimJoy.y=0;aimVelocity.x=aimVelocity.y=0;aimTouchMoved=false;aimFiring=false;$('aimStick').style.transform='translate(-50%,-50%)';$('aimPad').classList.remove('active','firing');syncAimLabel()}
+function syncAimLabel(){const label=$('aimPadLabel'),txt=aimFiring?'連射中':cfg.aimAutoFire?'瞄準連射':'瞄準';if(label&&label.textContent!==txt)label.textContent=txt}
+function touchGain(){return clamp(Number(cfg.aimSensitivity)||1,.5,2)}
 function aimRay(){const a=aimPoint(),far=new V(a.x,a.y,.85).unproject(camera);return far.sub(camera.position).normalize()}
 function pointAtDepth(ray,z){return camera.position.clone().addScaledVector(ray,(z-camera.position.z)/ray.z)}
 function collisionRadius(e){return e.boss?3.3:e.general?2.15:1.8}
@@ -108,7 +122,7 @@ function calcTarget(){
   // Assist only inside a small local cone, never locks an unrelated enemy.
   const margin=cfg.aimAssist?clamp(Math.min(w,h)*.042,12,28):0;
   if(d>radius+margin)continue;
-  const cost=d/(radius+margin+1)+depth*.0015;
+  const cost=d/(radius+margin+1)+depth*.0015-(cfg.aimAssist&&e===target ? .08 : 0);
   if(cost<bestVal){bestVal=cost;best=e}
  }
  return best
@@ -120,7 +134,7 @@ function ringAt(pos,color=0xffd987,radius=1.1,life=.42){let o=new THREE.Mesh(new
 function slash(){let o=new THREE.Mesh(new THREE.TorusGeometry(2.5,.075,6,40,Math.PI*1.45),new THREE.MeshBasicMaterial({color:0xffd36e,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false}));o.userData.ownedGeometry=true;o.position.set(player.x+1.4,hero.position.y+.4,-.8);o.rotation.set(-.2,.35,-.9);scene.add(o);effects.push({obj:o,life:.24,max:.24,kind:'slash'});heroMat.rotation=-.07}
 function hit(e,amount){if(!e||!enemies.includes(e))return;e.hp-=amount;e.flash=.13;score+=8;combo++;comboTime=2.2;hitTime=.12;spark(e.obj.position,0xffd47b,e.boss?5:3);sound('hit');if(e.hp<=0){kills++;score+=e.boss?500:e.general?180:100;ringAt(e.obj.position,0xffd078,1.3,.55);spark(e.obj.position,0xffefba,e.boss?9:5);remove(e.obj);enemies.splice(enemies.indexOf(e),1);target=null;sound('kill');if(e.boss){announce(e.type==='nezha'?'擊破哪吒！':'擊破二郎神！');if(mode==='story'&&e.type==='erlang'){finish('win');return}}}}
 function attack(){
- if(shootTimer>0||state!=='playing')return;shootTimer=.30;
+ if(state!=='playing'||performance.now()<shootTimer)return;shootTimer=performance.now()+300;
  camera.updateMatrixWorld();let e=calcTarget(),from=new V(player.x+.65,hero.position.y+.75,1.8),ray=aimRay();
  // Manual shot converges on the selected camera ray. When an enemy is under
  // the reticle, use its actual depth to compensate for camera/staff parallax.
@@ -135,7 +149,7 @@ function skill(action){if(state!=='playing')return;if(action==='attack'){attack(
 }
 function damage(n){if(invuln>0||dodgeTime>0||state!=='playing')return;health=Math.max(0,health-n);invuln=.68;combo=0;shake=cfg.reducedFX?0:.25;if(!cfg.reducedFX){$('damageFlash').style.opacity='.7';setTimeout(()=>$('damageFlash').style.opacity='0',190)}sound('hurt');if(health<=0)finish('death')}
 function updateHUD(){ updateAimHUD();$('hp').style.width=health+'%';$('mp').style.width=mana+'%';$('healthText').textContent='生命值 '+Math.ceil(health);$('score').textContent=score.toLocaleString();$('kills').textContent=kills;let remain=duration===Infinity?Math.floor(elapsed):Math.max(0,Math.ceil(duration-elapsed));$('timer').textContent=String(Math.floor(remain/60)).padStart(2,'0')+':'+String(remain%60).padStart(2,'0');$('waveLabel').textContent=phase===2?'凌霄寶殿':phase===1?'天兵大陣':mode==='endless'?'無盡 · '+wave:'南天門';$('combo').textContent=combo>=3?combo+' COMBO':'';$('reticle').classList.toggle('locked',!!target);$('reticle').classList.toggle('hit',hitTime>0);$('targetInfo').classList.toggle('hidden',!target);if(target){$('targetName').textContent=target.type==='nezha'?'哪吒':target.type==='erlang'?'二郎神':target.general?'天將':'天兵';$('targetHp').style.width=Math.max(0,target.hp/target.maxHp*100)+'%'}
- document.querySelectorAll('.skill').forEach(b=>{let a=b.dataset.action,remaining=cd[a]||0;b.classList.toggle('cooling',remaining>0);b.querySelector('.cooldown').textContent=remaining>0?Math.ceil(remaining):'';b.classList.toggle('active',a==='attack'&&holdingAttack)});
+ document.querySelectorAll('.skill').forEach(b=>{let a=b.dataset.action,remaining=cd[a]||0;b.classList.toggle('cooling',remaining>0);b.querySelector('.cooldown').textContent=remaining>0?Math.ceil(remaining):'';b.classList.toggle('active',a==='attack'&&(holdingAttack||aimFiring))});
 }
 function inputs(){let x=0,y=0;if(keys.has('a')||keys.has('arrowleft'))x--;if(keys.has('d')||keys.has('arrowright'))x++;if(keys.has('w')||keys.has('arrowup'))y++;if(keys.has('s')||keys.has('arrowdown'))y--;x+=joy.x;y-=joy.y;if(cfg.control==='gyro'&&gyro.active){x+=tilt.x;y+=tilt.y}let mag=Math.hypot(x,y);if(mag>1){x/=mag;y/=mag}return {x,y}}
 function updateTrail(dt,speed){
@@ -147,14 +161,14 @@ function moveWorld(dt,speed){updateTrail(dt,speed);for(let c of clouds){c.positi
 function step(dt,realDt=dt){
  elapsed+=realDt;if(duration!==Infinity&&elapsed>=duration){finish(mode==='story'?'time':'time');return}
  if(mode==='story'&&phase===0&&elapsed>=30){phase=1;spawn('nezha');announce('哪吒來襲！')}if(mode==='story'&&phase===1&&elapsed>=63){phase=2;spawn('erlang');announce('二郎神降臨！')}if(mode==='endless'&&Math.floor(elapsed/25)+1>wave){wave=Math.floor(elapsed/25)+1;stats.speed=Math.min(1.8,stats.speed+.12);spawn(wave%2?'erlang':'nezha');announce('第 '+wave+' 波天兵')};if(mode!=='story'&&mode!=='endless'&&phase===0&&elapsed>duration*.55){phase=1;spawn('nezha');announce('天將來襲！')}
- for(let a in cd)cd[a]=Math.max(0,cd[a]-dt);shootTimer=Math.max(0,shootTimer-dt);invuln=Math.max(0,invuln-dt);boostTime=Math.max(0,boostTime-dt);dodgeTime=Math.max(0,dodgeTime-dt);cloneTime=Math.max(0,cloneTime-dt);ultimateTime=Math.max(0,ultimateTime-dt);hitTime=Math.max(0,hitTime-dt);shake=Math.max(0,shake-dt);comboTime-=dt;if(comboTime<=0)combo=0;mana=Math.min(100,mana+dt*6.7);
+ for(let a in cd)cd[a]=Math.max(0,cd[a]-dt);invuln=Math.max(0,invuln-dt);boostTime=Math.max(0,boostTime-dt);dodgeTime=Math.max(0,dodgeTime-dt);cloneTime=Math.max(0,cloneTime-dt);ultimateTime=Math.max(0,ultimateTime-dt);hitTime=Math.max(0,hitTime-dt);shake=Math.max(0,shake-dt);comboTime-=dt;if(comboTime<=0)combo=0;mana=Math.min(100,mana+dt*6.7);
  const p=inputs(),boost=boostTime>0?1.65:(holdingBoost?1.2:1),boundX=camera.aspect<.85?6.2:13.5;player.x=clamp(player.x+p.x*dt*11*boost,-boundX,boundX);player.y=clamp(player.y+p.y*dt*8*boost,-3.4,6);
  if(dodgeTime>0){player.x=clamp(player.x+(p.x||1)*dt*9,-boundX,boundX)}
  let heroSize=camera.aspect<.85?6.6:7.4;hero.scale.set(heroSize,heroSize,1);hero.position.set(player.x,2.7+player.y+Math.sin(time*3)*.12,3);heroMat.rotation=lerp(heroMat.rotation,-p.x*.15+(dodgeTime>0?.18:0),dt*6);heroMat.opacity=dodgeTime>0?.6:invuln>0?.82:1;
  let follow=camera.aspect<.85?.85:.52;camera.position.x=lerp(camera.position.x,player.x*follow,dt*4);camera.position.y=lerp(camera.position.y,5.8+player.y*.62,dt*4);camera.position.z=lerp(camera.position.z,boostTime>0?20:18,dt*3);
  let sh=shake>0?rnd(-.12,.12):0;camera.lookAt(player.x*follow+sh,6.2+player.y*.58,-18);camera.updateMatrixWorld();world.style.backgroundPosition=50-player.x*.62+'% '+(50+player.y*.7)+'%';
  moveWorld(dt,boostTime>0?19:10);
- stepAim(dt);target=calcTarget();if(holdingAttack||keys.has('j')||keys.has('k'))attack();
+ stepAim(dt);target=calcTarget();if(holdingAttack||aimFiring||keys.has('j')||keys.has('k'))attack();
  if(cloneTime>0){cloneSprites.forEach((o,i)=>{o.position.set(player.x+(i?4:-4),hero.position.y+.15,hero.position.z-1.5);o.material.rotation=(i?-.09:.09)});if(Math.floor(cloneTime*5)!==Math.floor((cloneTime+dt)*5)){let cloneTarget=target||enemies.filter(e=>e.obj.position.z<-5).sort((a,b)=>Math.abs(a.obj.position.x-player.x)-Math.abs(b.obj.position.x-player.x))[0];if(cloneTarget)hit(cloneTarget,8)}}else if(cloneSprites.length){cloneSprites.forEach(remove);cloneSprites=[]}
  spawnTimer-=dt;if(spawnTimer<=0&&enemies.filter(e=>!e.boss).length<stats.count){spawn(Math.random()<.23?'general':'soldier');spawnTimer=rnd(.7,1.3)/stats.speed}
  for(let e of [...enemies]){e.life+=dt;e.flash=Math.max(0,e.flash-dt);let o=e.obj;o.material.color.set(e.flash>0?0xffb584:e.general?0xfadd9c:0xffffff);o.position.x=e.baseX+Math.sin(e.life*.95+e.phase)*(e.boss?4.5:2.0);o.position.y=e.baseY+Math.sin(e.life*1.6+e.phase)*1.0;o.material.rotation=Math.sin(e.life*1.7+e.phase)*.035;
@@ -176,7 +190,7 @@ function frame(now){let realDt=Math.min(.25,Math.max(0,(now-last)/1000)),dt=Math
 function syncSelect(el){if(el?.tagName==='SELECT'&&el.parentElement.classList.contains('select-shell'))el.parentElement.querySelector('.select-value').textContent=el.selectedOptions[0]?.textContent||''}
 function wrapSelects(){document.querySelectorAll('#settings select').forEach(el=>{let wrap=document.createElement('div');wrap.className='select-shell';let text=document.createElement('span');text.className='select-value';text.setAttribute('aria-hidden','true');el.parentNode.insertBefore(wrap,el);wrap.append(el,text);el.addEventListener('change',()=>syncSelect(el));syncSelect(el)})}
 function fillSettings(values=cfg){for(let k in presets){let e=$(k);if(e){if(e.type==='checkbox')e.checked=!!values[k];else e.value=String(values[k]);syncSelect(e)}}$('gyroStatus').textContent=gyro.active?'體感已啟用，可校準':'體感需手機瀏覽器授權'}
-function readSettings(){for(let k in presets){let e=$(k);if(!e)continue;cfg[k]=e.type==='checkbox'?e.checked:e.type==='number'||['enemySpeed','sensitivity'].includes(k)?Number(e.value):e.value}cfg.duration=clamp(Number.isFinite(cfg.duration)?cfg.duration:60,20,300);cfg.enemyCount=clamp(Math.round(cfg.enemyCount||8),3,18);cfg.enemySpeed=Number(cfg.enemySpeed)||1;cfg.sensitivity=Number(cfg.sensitivity)||1;write('heaven-settings-v1',cfg);applyQuality();$('soundBtn').textContent=cfg.sound?'♪':'×';if(cfg.control!=='gyro')disableGyro()}
+function readSettings(){for(let k in presets){let e=$(k);if(!e)continue;cfg[k]=e.type==='checkbox'?e.checked:e.type==='number'||['enemySpeed','sensitivity','aimSensitivity'].includes(k)?Number(e.value):e.value}cfg.duration=clamp(Number.isFinite(cfg.duration)?cfg.duration:60,20,300);cfg.enemyCount=clamp(Math.round(cfg.enemyCount||8),3,18);cfg.enemySpeed=Number(cfg.enemySpeed)||1;cfg.sensitivity=Number(cfg.sensitivity)||1;cfg.aimSensitivity=touchGain();syncAimLabel();write('heaven-settings-v1',cfg);applyQuality();$('soundBtn').textContent=cfg.sound?'♪':'×';if(cfg.control!=='gyro')disableGyro()}
 function openSettings(from){settingsFrom=from;fillSettings();show('settings')}
 function closeSettings(){if(settingsFrom==='paused'){state='paused';show('pause')}else{state='menu';show('menu')}}
 function gyroEvent(ev){if(ev.beta===null||ev.gamma===null)return;let angle=screen.orientation?.angle??window.orientation??0;let x=ev.gamma,y=ev.beta;if(angle===90){x=ev.beta;y=-ev.gamma}else if(angle===270||angle===-90){x=-ev.beta;y=ev.gamma}else if(angle===180){x=-ev.gamma;y=-ev.beta}gyro.last={x,y};if(!gyro.zero)gyro.zero={x,y};gyro.active=true;let xx=(x-gyro.zero.x)/24,yy=(y-gyro.zero.y)/24;let dead=n=>Math.abs(n)<.075?0:n;tilt.x=clamp(dead(xx)*cfg.sensitivity,-1,1);tilt.y=clamp(dead(-yy)*cfg.sensitivity,-1,1);game.classList.add('gyro-active');$('calibrateGame').classList.remove('hidden');$('gyroStatus').textContent='體感已啟用 · 保持舒適角度';}
@@ -194,20 +208,43 @@ function bindUI(){
  wrapSelects();document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.mode;document.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('selected',x===b));if(mode==='custom')openSettings('menu')}));
  $('start').onclick=startGame;$('settingBtn').onclick=()=>openSettings('menu');$('helpBtn').onclick=()=>show('help');$('saveSettings').onclick=()=>{readSettings();closeSettings()};$('resetSettings').onclick=()=>{fillSettings(presets)};document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{if(b.dataset.close==='settings')closeSettings();else show('menu')});$('gyroActivate').onclick=async()=>{cfg.control='gyro';$('control').value='gyro';syncSelect($('control'));if(gyro.active)calibrate();else await enableGyro()};$('calibrateGame').onclick=calibrate;
  $('pauseBtn').onclick=pauseGame;$('resume').onclick=resume;$('pauseSettings').onclick=()=>openSettings('paused');$('restart').onclick=startGame;$('home').onclick=home;$('returnMenu').onclick=home;$('retry').onclick=startGame;$('soundBtn').onclick=()=>{cfg.sound=!cfg.sound;write('heaven-settings-v1',cfg);$('soundBtn').textContent=cfg.sound?'♪':'×';if(cfg.sound)tone(600,.08)};
- document.querySelectorAll('.skill').forEach(b=>{let a=b.dataset.action;b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();b.setPointerCapture(e.pointerId);if(a==='attack'){if(attackPointer!==null)return;holdingAttack=true;attackPointer=e.pointerId;attackDrag=e.pointerType==='mouse'?null:{x:e.clientX,y:e.clientY};attack()}else skill(a)});b.addEventListener('pointermove',e=>{if(state==='playing'&&a==='attack'&&attackPointer===e.pointerId&&attackDrag){let dx=e.clientX-attackDrag.x,dy=e.clientY-attackDrag.y;moveAim(3.2*dx/game.clientWidth,-3.2*dy/game.clientHeight);attackDrag={x:e.clientX,y:e.clientY}}});let up=e=>{if(a==='attack'&&attackPointer===e.pointerId){holdingAttack=false;attackPointer=null;attackDrag=null}};b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up);b.addEventListener('click',e=>{if(e.detail===0)skill(a)})});
+ document.querySelectorAll('.skill').forEach(b=>{let a=b.dataset.action;b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();b.setPointerCapture(e.pointerId);if(a==='attack'){if(attackPointer!==null)return;holdingAttack=true;attackPointer=e.pointerId;attackDrag=e.pointerType==='mouse'?null:{x:e.clientX,y:e.clientY};attack()}else skill(a)});b.addEventListener('pointermove',e=>{if(state==='playing'&&a==='attack'&&attackPointer===e.pointerId&&attackDrag){let dx=e.clientX-attackDrag.x,dy=e.clientY-attackDrag.y;moveAim(3.2*dx*touchGain()/game.clientWidth,-3.2*dy*touchGain()/game.clientHeight);attackDrag={x:e.clientX,y:e.clientY}}});let up=e=>{if(a==='attack'&&attackPointer===e.pointerId){holdingAttack=false;attackPointer=null;attackDrag=null}};b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up);b.addEventListener('click',e=>{if(e.detail===0)skill(a)})});
  $('joystick').addEventListener('pointerdown',e=>{if(state!=='playing'||joyPointer!==null)return;e.preventDefault();joyPointer=e.pointerId;$('joystick').setPointerCapture(e.pointerId);setJoy(e)});$('joystick').addEventListener('pointermove',e=>{if(e.pointerId===joyPointer)setJoy(e)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>$('joystick').addEventListener(ev,e=>{if(e.pointerId===joyPointer)releaseJoy()}));
  window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(k==='escape'){if(state==='playing')pauseGame();else if(state==='paused'&&!$('pause').classList.contains('hidden'))resume();return}if(state!=='playing')return;if([' ','arrowup','arrowdown','arrowleft','arrowright','shift'].includes(k))e.preventDefault();keys.add(k);if(e.repeat)return;if(k==='q')skill('clone');if(k==='e')skill('ultimate');if(k==='shift')skill('boost');if(k===' ')skill('dodge');if(k==='r')calibrate();if(k==='j'||k==='k')attack()});
  window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
  const pad=$('aimPad');
- pad.addEventListener('pointerdown',e=>{if(state!=='playing'||aimPointer!==null)return;e.preventDefault();e.stopPropagation();aimPointer=e.pointerId;aimTouchMoved=false;aimTouchStarted=performance.now();pad.setPointerCapture(e.pointerId);setAimJoy(e,true)});
+ pad.addEventListener('pointerdown',e=>{if(state!=='playing'||aimPointer!==null)return;e.preventDefault();e.stopPropagation();aimPointer=e.pointerId;aimTouchMoved=false;aimFiring=false;aimVelocity.x=aimVelocity.y=0;aimTouchStarted=performance.now();pad.setPointerCapture(e.pointerId);setAimJoy(e,true)});
  pad.addEventListener('pointermove',e=>{if(e.pointerId===aimPointer)setAimJoy(e)});
- ['pointerup','pointercancel','lostpointercapture'].forEach(type=>pad.addEventListener(type,e=>{if(e.pointerId!==aimPointer)return;if(type==='pointerup'&&!aimTouchMoved&&performance.now()-aimTouchStarted<500)resetAim();releaseAim()}));
+ ['pointerup','pointercancel','lostpointercapture'].forEach(type=>pad.addEventListener(type,e=>{if(e.pointerId!==aimPointer)return;if(type==='pointerup'&&!aimTouchMoved&&!aimFiring&&performance.now()-aimTouchStarted<300)resetAim();releaseAim()}));
  pad.addEventListener('keydown',e=>{if(state!=='playing')return;const moves={ArrowLeft:[-.07,0],ArrowRight:[.07,0],ArrowUp:[0,.07],ArrowDown:[0,-.07]};if(moves[e.key]){e.preventDefault();e.stopPropagation();moveAim(...moves[e.key])}else if(e.key==='Enter'){e.preventDefault();resetAim()}});
- world.addEventListener('pointerdown',e=>{if(state!=='playing'||e.button!==0||attackPointer!==null)return;world.setPointerCapture(e.pointerId);holdingAttack=true;attackPointer=e.pointerId;if(e.pointerType==='mouse')mouseAim(e);attack()});
- // Track the mouse even before the player shoots. Do not reset aim on release.
- world.addEventListener('pointermove',e=>{if(state==='playing'&&e.pointerType==='mouse')mouseAim(e)});
- ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>world.addEventListener(ev,e=>{if(e.pointerId===attackPointer){holdingAttack=false;attackPointer=null}}));
- document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='playing')pauseGame()});window.addEventListener('blur',()=>{keys.clear();holdingAttack=false;attackPointer=null;attackDrag=null;releaseJoy();releaseAim()});window.addEventListener('orientationchange',()=>{gyro.zero=null;tilt.x=tilt.y=0;setTimeout(resize,180)});window.addEventListener('contextmenu',e=>{if(state==='playing')e.preventDefault()});
+ world.addEventListener('pointerdown',e=>{
+  if(state!=='playing'||e.button!==0)return;
+  if(e.pointerType==='mouse'){
+   if(attackPointer!==null)return;
+   world.setPointerCapture(e.pointerId);holdingAttack=true;attackPointer=e.pointerId;mouseAim(e);attack();return
+  }
+  if(worldTouch||aimPointer!==null||attackPointer!==null)return;
+  e.preventDefault();world.setPointerCapture(e.pointerId);
+  worldTouch={id:e.pointerId,startX:e.clientX,startY:e.clientY,x:e.clientX,y:e.clientY,moved:false}
+ });
+ world.addEventListener('pointermove',e=>{
+  if(state!=='playing')return;
+  if(e.pointerType==='mouse'){mouseAim(e);return}
+  if(!worldTouch||worldTouch.id!==e.pointerId)return;
+  if(!worldTouch.moved&&Math.hypot(e.clientX-worldTouch.startX,e.clientY-worldTouch.startY)<6)return;
+  worldTouch.moved=true;
+  const dx=e.clientX-worldTouch.x,dy=e.clientY-worldTouch.y;
+  if(aimPointer===null&&attackPointer===null)moveAim(2.5*dx*touchGain()/game.clientWidth,-2.5*dy*touchGain()/game.clientHeight);
+  worldTouch.x=e.clientX;worldTouch.y=e.clientY
+ });
+ ['pointerup','pointercancel','lostpointercapture'].forEach(type=>world.addEventListener(type,e=>{
+  if(e.pointerId===attackPointer){holdingAttack=false;attackPointer=null;attackDrag=null}
+  if(worldTouch?.id===e.pointerId){
+   if(type==='pointerup'&&state==='playing'&&!worldTouch.moved&&aimPointer===null&&attackPointer===null){mouseAim(e);attack()}
+   worldTouch=null
+  }
+ }));
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='playing')pauseGame()});window.addEventListener('blur',()=>{keys.clear();holdingAttack=false;attackPointer=null;attackDrag=null;worldTouch=null;releaseJoy();releaseAim()});window.addEventListener('orientationchange',()=>{gyro.zero=null;tilt.x=tilt.y=0;setTimeout(resize,180)});window.addEventListener('contextmenu',e=>{if(state==='playing')e.preventDefault()});
 }
 async function init(){try{const names=['hero','soldier','nezha','erlang'];const results=await Promise.allSettled(names.map(loadTexture));for(let i=0;i<names.length;i++){if(results[i].status==='fulfilled')texture[names[i]]=results[i].value;else if(i<2)throw results[i].reason}createStage();bindUI();fillSettings();$('best').textContent=best.toLocaleString();$('soundBtn').textContent=cfg.sound?'♪':'×';$('loader').classList.add('hidden');home();requestAnimationFrame(frame)}catch(e){console.error('Game startup failed',e);$('loader').classList.add('hidden');$('unsupported').classList.remove('hidden')}}
 init();
