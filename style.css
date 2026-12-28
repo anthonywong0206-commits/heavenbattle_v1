@@ -39,7 +39,7 @@ select option{background:#132036;color:#fff0c8;font-size:14px}
 @media(max-width:600px) and (orientation:portrait){#aimPad{right:14px;bottom:calc(157px + var(--safe-bottom));width:104px}}
 @media(max-height:490px) and (orientation:landscape){#aimPad{right:18px;bottom:calc(88px + var(--safe-bottom));width:96px}}
 
-/* V1.2 — original radial combat control cluster, optimized for the right thumb. */
+/* V1.3 — four skills around the optional fine-aim stick. */
 .combat-wheel{display:contents}
 .reticle{width:40px;height:40px;filter:drop-shadow(0 1px 2px #000) drop-shadow(0 0 3px #1119)}
 .reticle i{width:11px;height:11px;border-width:2px;border-radius:2px}
@@ -50,28 +50,24 @@ select option{background:#132036;color:#fff0c8;font-size:14px}
 #reticle.hit{transform:translate(-50%,-50%) scale(1.2)}
 @media(pointer:coarse),(max-width:800px){
  .combat-wheel{
-  --wheel-size:clamp(198px,28vw,244px);--skill-size:calc(var(--wheel-size)*.225);--fire-size:calc(var(--wheel-size)*.257);
+  --wheel-size:clamp(198px,28vw,244px);--skill-size:calc(var(--wheel-size)*.225);
   display:block;position:absolute;right:max(10px,env(safe-area-inset-right,0px));bottom:calc(3px + var(--safe-bottom));width:var(--wheel-size);height:var(--wheel-size);pointer-events:none;isolation:isolate;
  }
  .combat-wheel::before{content:"";position:absolute;inset:16.5%;border:1px solid #e7c58d4c;border-radius:50%;box-shadow:0 0 5px #2c354d4d,inset 0 0 12px #16223c20;pointer-events:none}
  .combat-wheel .skills{display:block;position:absolute;inset:0;width:100%;height:100%;padding:0;pointer-events:none;z-index:1}
  .combat-wheel .skill{position:absolute;margin:0;transform:translate(-50%,-50%);width:var(--skill-size);height:var(--skill-size);min-width:44px;min-height:44px;pointer-events:auto;touch-action:none;gap:3px;border-width:1.5px;background:radial-gradient(ellipse at 42% 24%,#6e573bba,#222c3fef 62%,#192232f5);box-shadow:0 0 0 2px #5c463b8c,inset 0 0 0 2px #eed39616,0 3px 9px #0813269e}
- .combat-wheel .skill[data-action="clone"]{left:50%;top:16.5%}
- .combat-wheel .skill[data-action="boost"]{left:18.14%;top:39.65%}
- .combat-wheel .skill[data-action="ultimate"]{left:81.86%;top:39.65%;border-color:#ffe3a8}
- .combat-wheel .skill[data-action="dodge"]{left:30.31%;top:77.1%}
- .combat-wheel .skill[data-action="attack"]{left:69.69%;top:77.1%;width:var(--fire-size);height:var(--fire-size);border:2px solid #f7d99b;background:radial-gradient(ellipse at 42% 30%,#9b673de6,#5a3c2edb 52%,#263043f5);box-shadow:0 0 0 3px #e1b57045,inset 0 0 0 2px #ffda9740,0 3px 11px #1015229c}
+ .combat-wheel .skill[data-action="clone"]{left:26.3%;top:26.3%}
+ .combat-wheel .skill[data-action="boost"]{left:26.3%;top:73.7%}
+ .combat-wheel .skill[data-action="ultimate"]{left:73.7%;top:26.3%;border-color:#ffe3a8}
+ .combat-wheel .skill[data-action="dodge"]{left:73.7%;top:73.7%}
  .combat-wheel .skill:active,.combat-wheel .skill.active{transform:translate(-50%,-50%) scale(.94);filter:brightness(1.28)}
  .combat-wheel .skill-glyph{font-size:24px;height:24px}
  .combat-wheel .skill-glyph svg{width:23px;height:23px}
- .combat-wheel .skill.attack .skill-glyph svg{width:28px;height:28px}
  .combat-wheel .skill-name{font-size:10px;line-height:1;white-space:nowrap}
- .combat-wheel .skill.attack .skill-name{font-size:11px}
  .combat-wheel .skill kbd{display:none}
  .combat-wheel .skill .cooldown{font-size:11px}
  #combatWheel #aimPad{position:absolute;display:block;left:50%;top:50%;right:auto;bottom:auto;transform:translate(-50%,-50%);width:calc(var(--wheel-size)*.36);height:calc(var(--wheel-size)*.36);border:1.5px solid #e9cb91d9;z-index:2;box-shadow:inset 0 0 0 3px #ead3a323,0 2px 12px #1523348c;background:radial-gradient(ellipse,#52607478 10%,#1a2d43a8 58%,#192940b0)}
  #combatWheel #aimPad.active{border-color:#ffe3aa;box-shadow:inset 0 0 0 3px #ead3a34f,0 0 13px #edbc614f}
- #combatWheel #aimPad.firing{border-color:#ffce7a;background:radial-gradient(ellipse,#9b754b8a,#263043cc 65%);box-shadow:inset 0 0 0 3px #ffd77d4d,0 0 12px #ffb35770}
  #combatWheel #aimStick{width:43%;height:43%;border:1px solid #f9dfa9cf;background:radial-gradient(circle,#907247dd,#243849e0)}
  #combatWheel #aimStick svg{width:63%;height:63%}
  #combatWheel .aim-arrow{font-size:8px}
@@ -91,3 +87,12 @@ select option{background:#132036;color:#fff0c8;font-size:14px}
 @media(max-height:380px) and (orientation:landscape){
  .combat-wheel{--wheel-size:clamp(194px,28vw,215px)}
 }
+
+/* Auto-fire is a game state, not a button. Keep it compact and outside the aim area. */
+#fireStatus{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;color:#fff0cb;background:#18263bd1;border:1px solid #d6ba7a8c;border-radius:12px;padding:4px 9px;white-space:nowrap;font-size:11px;line-height:1;pointer-events:none;text-shadow:0 1px 2px #000}
+#fireStatus span{height:6px;width:6px;border-radius:50%;background:#edc475;box-shadow:0 0 6px #e7b56f}
+#game:not(.aim-live) #fireStatus{visibility:hidden}
+#world,#world canvas{touch-action:none;user-select:none;-webkit-user-select:none}
+@media(pointer:coarse),(max-width:800px){#fireStatus{bottom:calc(12px + var(--safe-bottom))}}
+@media(max-width:600px) and (orientation:portrait){#fireStatus{left:50%;bottom:calc(245px + var(--safe-bottom));padding:4px 8px}}
+@media(max-width:350px) and (orientation:portrait){#fireStatus{bottom:calc(210px + var(--safe-bottom))}}
