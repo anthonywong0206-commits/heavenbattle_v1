@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0f192c"><title>西遊記：大鬧天宮</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main id="game" aria-label="西遊記大鬧天宮遊戲">
+<div id="world" aria-hidden="true"></div>
+<div id="vignette"></div>
+<div id="damageFlash"></div>
+<div id="hud" class="hidden">
+  <div class="hero-hud"><div class="portrait"><img src="./assets/avatar.webp" alt=""></div><div class="hero-data"><strong>齊天大聖</strong><div class="meter health" aria-label="生命值"><i id="hp"></i></div><div class="meter mana" aria-label="法力值"><i id="mp"></i></div><span id="healthText" class="sr-only">生命值 100</span></div></div>
+  <div class="clock ornament"><span id="waveLabel">南天門</span><strong id="timer">01:00</strong></div>
+  <div class="scoreboard ornament"><span class="coin">✦</span> <strong id="score">0</strong><span class="vertical"></span><span>擊破 <b id="kills">0</b></span></div>
+  <div class="hud-buttons"><button class="small-icon" id="soundBtn" aria-label="切換音效" title="音效">♪</button><button class="small-icon" id="pauseBtn" aria-label="暫停遊戲" title="暫停">Ⅱ</button></div>
+  <div id="reticle" class="reticle"><i></i><i></i><i></i><i></i><span></span></div>
+  <div id="targetInfo" class="hidden"><span id="targetName">天兵</span><div class="target-meter"><i id="targetHp"></i></div></div>
+  <div id="announcement" role="status"></div>
+  <div id="combo"></div>
+  <div id="controlNotice"></div>
+  <div id="joystick" aria-label="虛擬搖桿"><span class="j-arrow top">▲</span><span class="j-arrow left">◀</span><span class="j-arrow right">▶</span><span class="j-arrow bottom">▼</span><div id="stick"></div></div>
+  <div class="skills">
+    <button class="skill attack" data-action="attack"><span class="skill-glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20C10 19 20 10 22 4 17 8 10 15 3 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M5 21C12 20 20 16 23 11" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg></span><span class="skill-name">攻擊</span><kbd>J / 滑鼠</kbd><i class="cooldown"></i></button>
+    <button class="skill" data-action="clone"><span class="skill-glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.2" fill="currentColor"/><path d="M12 8l-2 6-4 6m6-12 4 6 3 6m-7-9-6 2m7-2 6-1" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M4 3v5M2 5h5M21 2v5m-2-3h5" stroke="currentColor" opacity=".65" stroke-linecap="round"/></svg></span><span class="skill-name">分身</span><kbd>Q</kbd><i class="cooldown"></i></button>
+    <button class="skill" data-action="boost"><span class="skill-glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8h13L11 4m6 4-6 5M5 16h14l-4-4m6 4-6 5M2 12h5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="skill-name">加速</span><kbd>Shift</kbd><i class="cooldown"></i></button>
+    <button class="skill" data-action="dodge"><span class="skill-glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="16" cy="5" r="2.2" fill="currentColor"/><path d="M15 8l-5 6 6 1 4 5M11 13l-4 6H3m12-9 6-1M4 8h5M1 12h5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></span><span class="skill-name">閃避</span><kbd>Space</kbd><i class="cooldown"></i></button>
+    <button class="skill ultimate" data-action="ultimate"><span class="skill-glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5M4 4l4 4m8 8 4 4M4 20l4-4m8-8 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="m12 8 3 4-3 4-3-4Z" fill="currentColor"/></svg></span><span class="skill-name">大絕招</span><kbd>E</kbd><i class="cooldown"></i></button>
+  </div>
+  <div class="desktop-hint" id="keyboardHint">WASD / 方向鍵 移動　·　J 或滑鼠 攻擊　·　R 重設體感</div>
+  <button id="calibrateGame" class="small-icon hidden" aria-label="重新校準體感">◎ 校準</button>
+</div>
+<section id="menu" class="overlay menu">
+<div class="menu-content">
+<div class="seal">西<br>遊</div>
+<h1>大鬧天宮</h1><p class="subtitle">齊天大聖 · 雲海之戰</p>
+<div class="menu-rule"></div>
+<p class="menu-description">踏上筋斗雲，迎戰天兵神將。</p>
+<div class="mode-list" role="group" aria-label="遊戲模式">
+<button data-mode="carnival" class="mode selected"><b>嘉年華模式</b><small>60 秒挑戰</small></button>
+<button data-mode="story" class="mode"><b>劇情模式</b><small>三階段空戰</small></button>
+<button data-mode="endless" class="mode"><b>無盡模式</b><small>挑戰最高分</small></button>
+<button data-mode="custom" class="mode"><b>自訂模式</b><small>自由設定</small></button>
+</div>
+<div class="start-row"><button id="start" class="primary">開始挑戰 <span>›</span></button><button id="settingBtn" class="secondary">遊戲設定</button></div>
+<button id="helpBtn" class="text-btn">操作說明</button>
+</div>
+<div class="menu-footer"><span>最佳紀錄 <b id="best">0</b></span><span>建議手機橫向遊玩 · 支援直向</span></div>
+</section>
+<section id="settings" class="overlay modal hidden">
+<div class="panel"><div class="panel-top"><h2>遊戲設定</h2><button class="close" data-close="settings" aria-label="關閉">×</button></div>
+<div class="settings-grid">
+<label>控制方式<select id="control"><option value="manual">手動（鍵盤／搖桿）</option><option value="gyro">手機體感（傾斜）</option></select></label>
+<label>畫質<select id="quality"><option value="low">流暢</option><option value="high" selected>高清</option><option value="ultra">極致</option></select></label>
+<label>遊戲難度<select id="difficulty"><option value="easy">簡易</option><option value="normal" selected>普通</option><option value="hard">困難</option></select></label>
+<label>遊戲時間（自訂／秒）<input id="duration" type="number" min="20" max="300" step="5" value="60"></label>
+<label>敵人數量（同時／自訂）<input id="enemyCount" type="number" min="3" max="18" value="8"></label>
+<label>敵人速度（自訂）<select id="enemySpeed"><option value="0.75">較慢</option><option value="1" selected>正常</option><option value="1.45">較快</option></select></label>
+<label>體感靈敏度<select id="sensitivity"><option value=".65">低</option><option value="1" selected>中</option><option value="1.5">高</option></select></label>
+<label class="check-label"><input id="aimAssist" type="checkbox" checked> 輔助瞄準</label>
+<label class="check-label"><input id="sound" type="checkbox" checked> 戰鬥音效</label>
+<label class="check-label"><input id="reducedFX" type="checkbox"> 減少閃光及震動</label>
+</div>
+<div class="gyro-row"><button id="gyroActivate" class="secondary">啟用／校準體感</button><span id="gyroStatus" role="status">體感需手機瀏覽器授權</span></div>
+<p class="subnote">首次使用體感請保持手機在舒適角度後按校準。若未授權，仍可使用搖桿。自訂模式使用上方時間、敵人數量與速度。</p>
+<div class="panel-actions"><button class="secondary" id="resetSettings">恢復預設</button><button class="primary" id="saveSettings">儲存設定</button></div></div>
+</section>
+<section id="help" class="overlay modal hidden"><div class="panel help-panel"><div class="panel-top"><h2>操作說明</h2><button class="close" data-close="help">×</button></div>
+<p>閃避天兵攻擊，在時間內擊破更多敵人。生命值歸零即結束。</p>
+<div class="help-list"><div><b>飛行方向</b><span>WASD／方向鍵／手機搖桿或體感</span></div><div><b>攻擊</b><span>J／滑鼠左鍵長按／攻擊按鈕</span></div><div><b>分身術</b><span>Q · 額外攻擊附近敵人，消耗法力</span></div><div><b>筋斗雲加速</b><span>Shift · 加速前進</span></div><div><b>閃避</b><span>Space · 短時間無敵</span></div><div><b>大絕招</b><span>E · 範圍攻擊，消耗法力</span></div><div><b>暫停</b><span>Esc／右上角暫停</span></div></div>
+<button class="primary" data-close="help">知道了</button></div></section>
+<section id="pause" class="overlay modal hidden"><div class="panel center-panel"><h2>暫停挑戰</h2><p>休息一下，準備再次迎戰。</p><button id="resume" class="primary">繼續遊戲</button><button id="pauseSettings" class="secondary">遊戲設定</button><button id="restart" class="secondary">重新挑戰</button><button id="home" class="text-btn">返回主畫面</button></div></section>
+<section id="results" class="overlay modal hidden"><div class="panel center-panel"><div class="result-glyph">✦</div><h2 id="resultTitle">挑戰完成</h2><div class="result-score" id="resultScore">0</div><p id="resultDetail"></p><p id="resultBest"></p><button id="retry" class="primary">再戰一次</button><button id="returnMenu" class="secondary">返回主畫面</button></div></section>
+<div id="loader" class="overlay"><div class="loading"><span>✦</span><b>正在踏上筋斗雲…</b><small>載入天宮戰場</small></div></div>
+<div id="unsupported" class="overlay hidden"><div class="panel center-panel"><h2>無法啟動 3D 戰場</h2><p>請以支援 WebGL 的 Chrome、Edge 或 Safari 開啟，並啟用硬件加速。</p><button class="primary" onclick="location.reload()">重新載入</button></div></div>
+</main>
+<script src="./vendor/three.min.js"></script>
+<script src="./game.js"></script>
+</body></html>
